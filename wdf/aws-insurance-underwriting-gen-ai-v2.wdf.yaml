@@ -1,0 +1,70 @@
+apiVersion: wdf.7sg.ai/v2
+kind: WorkloadDefinition
+metadata:
+  name: aws-insurance-underwriting-gen-ai-v2
+  version: "1.0.0"
+  description: >-
+    Underwriting validation using Amazon Bedrock (Anthropic Claude 3) and AWS
+    Step Functions with RAG. An event-driven pipeline (S3 -> EventBridge ->
+    Step Functions -> Lambda -> Bedrock) validates underwriting documents.
+  tags:
+    env: prod
+security:
+  policies:
+    secretsInEnvAllowed: true
+secrets:
+  provider: awsSecretsManager
+  secretRefs: []
+source:
+  repo: https://github.com/7sg-ai/aws-insurance-underwriting-gen-ai
+  branch: main
+  path: .
+dataSources:
+  inputs: []
+  outputs: []
+scenarios:
+  native:
+    description: >-
+      AWS-native serverless deployment: AWS Lambda functions orchestrated by
+      Step Functions, invoking Amazon Bedrock (Claude 3) for RAG-based
+      underwriting validation, triggered by S3 uploads via EventBridge.
+    topology:
+      components:
+        - name: insurance-underwriting-validator
+          role: worker
+          runtime:
+            platform: serverless
+            regions:
+              - us-east-1
+            image:
+              registry: <aws-account-id>.dkr.ecr.us-east-1.amazonaws.com
+              repository: insurance-underwriting-validator
+              tag: latest
+            env:
+              - name: AWS_REGION
+                value: us-east-1
+              - name: BEDROCK_MODEL_ID
+                value: anthropic.claude-3-sonnet-20240229-v1:0
+              - name: LOG_LEVEL
+                value: INFO
+              - name: POWERTOOLS_SERVICE_NAME
+                value: insurance-underwriting
+            resources:
+              cpu: "1"
+              memory: 2Gi
+            autoscaling:
+              minReplicas: 1
+              maxReplicas: 10
+              policy:
+                metric: cpu
+                target: 70
+    deployments:
+      - name: aws-us-east-bedrock-stepfunctions
+        target:
+          provider: aws
+          region: us-east-1
+          tdfRef: aws-insurance-underwriting-us-east-v2
+        identityRef: aws-iam-role://insurance-underwriting
+        components:
+          - insurance-underwriting-validator
+  alternates: []

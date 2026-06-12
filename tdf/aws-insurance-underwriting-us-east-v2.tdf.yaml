@@ -1,0 +1,80 @@
+apiVersion: tdf.7sg.ai/v1
+kind: TargetDefinition
+metadata:
+  name: aws-insurance-underwriting-us-east-v2
+  version: "1.0.0"
+  displayName: AWS US East - Bedrock + Step Functions Target
+  description: >-
+    AWS target in us-east-1 for the insurance underwriting GenAI workload:
+    Lambda + Step Functions orchestration, Amazon Bedrock (Claude 3) for
+    generation, S3 for documents, and EventBridge for events.
+  tags:
+    provider: aws
+    geo: us
+    tier: native
+target:
+  provider: aws
+  regions:
+    - us-east-1
+  geography:
+    continent: na
+    country: us
+    zoneGroup: us-east
+  networking:
+    defaultNetworkPolicy: private
+  services:
+    - name: lambda
+      type: serverless
+      providerService: AWS Lambda
+      capabilities:
+        supportsOIDCWorkloadIdentity: true
+      quotas:
+        maxMemoryGiB: 10
+
+    - name: bedrock
+      type: ml-platform
+      providerService: Amazon Bedrock
+      endpoints:
+        api: https://bedrock-runtime.us-east-1.amazonaws.com
+      capabilities:
+        supportsPrivateEndpoints: true
+
+    - name: step-functions
+      type: custom
+      providerService: AWS Step Functions
+
+    - name: s3
+      type: object-store
+      providerService: Amazon S3
+      capabilities:
+        supportsPrivateEndpoints: true
+
+    - name: eventbridge
+      type: queue
+      providerService: Amazon EventBridge
+
+    - name: ecr
+      type: container-registry
+      providerService: Amazon Elastic Container Registry
+      endpoints:
+        registry: <aws-account-id>.dkr.ecr.us-east-1.amazonaws.com
+
+    - name: secrets-manager
+      type: secrets
+      providerService: AWS Secrets Manager
+      capabilities:
+        supportsPrivateEndpoints: true
+
+    - name: iam
+      type: identity
+      providerService: AWS IAM
+
+    - name: cloudwatch
+      type: observability
+      providerService: Amazon CloudWatch
+
+  infrastructure:
+    region: us-east-1
+    secretStores:
+      - name: aws-secrets-manager
+        service: secrets-manager
